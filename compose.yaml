@@ -1,0 +1,115 @@
+x-default-variables: &default-variables
+  KAFKA_CLUSTER_ID: "my-cluster-id"
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@controller1:9093,2@controller2:9093,3@controller3:9093
+  KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+  KAFKA_SUPER_USERS: User:admin
+
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+  
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-256,PLAIN
+  KAFKA_SASL_MECHANISM_CONTROLLER_PROTOCOL: PLAIN
+  KAFKA_LISTENER_NAME_CONTROLLER_SASL_ENABLED_MECHANISMS: PLAIN
+  KAFKA_LISTENER_NAME_CONTROLLER_PLAIN_SASL_JAAS_CONFIG: >
+    org.apache.kafka.common.security.plain.PlainLoginModule required
+    username="admin"
+    password="admin-secret"
+    user_admin="admin-secret";
+
+x-controllers-variables: &controllers-variables
+  <<: *default-variables
+  KAFKA_PROCESS_ROLES: controller
+  KAFKA_LISTENERS: CONTROLLER://:9093
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:SASL_PLAINTEXT
+  
+x-brokers-variables: &brokers-variables
+  <<: *default-variables
+  KAFKA_PROCESS_ROLES: broker
+  KAFKA_LISTENERS: BROKER://:9092
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: BROKER:SASL_PLAINTEXT,CONTROLLER:SASL_PLAINTEXT
+  KAFKA_INTER_BROKER_LISTENER_NAME: BROKER
+  KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: SCRAM-SHA-256
+  KAFKA_SASL_MECHANISM_BROKER_PROTOCOL: SCRAM-SHA-256
+  KAFKA_LISTENER_NAME_BROKER_SASL_ENABLED_MECHANISMS: SCRAM-SHA-256
+  KAFKA_LISTENER_NAME_BROKER_SCRAM-SHA-256_SASL_JAAS_CONFIG: >
+    org.apache.kafka.common.security.scram.ScramLoginModule required
+    username="admin"
+    password="admin-secret";
+
+
+services:
+  controller1:
+    image: apache/kafka:latest
+    container_name: controller1
+    networks:
+      - controllers
+    environment:
+      <<: *controllers-variables
+      KAFKA_NODE_ID: 1
+
+  controller2:
+    image: apache/kafka:latest
+    container_name: controller2
+    networks:
+      - controllers
+    environment:
+      <<: *controllers-variables
+      KAFKA_NODE_ID: 2
+
+  controller3:
+    image: apache/kafka:latest
+    container_name: controller3
+    networks:
+      - controllers
+    environment:
+      <<: *controllers-variables
+      KAFKA_NODE_ID: 3
+  
+  broker1:
+    image: apache/kafka:latest
+    container_name: broker1
+    networks:
+      - brokers
+      - controllers
+    environment:
+      <<: *brokers-variables
+      KAFKA_NODE_ID: 4
+    depends_on:
+      - controller1
+      - controller2
+      - controller3
+  
+  broker2:
+    image: apache/kafka:latest
+    container_name: broker2
+    networks:
+      - brokers
+      - controllers
+    environment:
+      <<: *brokers-variables
+      KAFKA_NODE_ID: 5
+    depends_on:
+      - controller1
+      - controller2
+      - controller3
+  
+  broker3:
+    image: apache/kafka:latest
+    container_name: broker3
+    networks:
+      - brokers
+      - controllers
+    environment:
+      <<: *brokers-variables
+      KAFKA_NODE_ID: 
+    depends_on:
+      - controller1
+      - controller2
+      - controller3
+    
+    
+
+networks:
+  brokers:
+  controllers:
+    internal: true
