@@ -101,7 +101,7 @@ services:
       - controllers
     environment:
       <<: *brokers-variables
-      KAFKA_NODE_ID: 
+      KAFKA_NODE_ID: 6
     depends_on:
       - controller1
       - controller2
