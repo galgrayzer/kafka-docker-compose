@@ -25,16 +25,27 @@ x-controllers-variables: &controllers-variables
 x-brokers-variables: &brokers-variables
   <<: *default-variables
   KAFKA_PROCESS_ROLES: broker
-  KAFKA_LISTENERS: BROKER://:9092
-  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: BROKER:SASL_PLAINTEXT,CONTROLLER:SASL_PLAINTEXT
+  KAFKA_LISTENERS: BROKER://:9092,ADMIN://:9094
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: BROKER:SASL_PLAINTEXT,CONTROLLER:SASL_PLAINTEXT,ADMIN:SASL_PLAINTEXT
   KAFKA_INTER_BROKER_LISTENER_NAME: BROKER
+  
   KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: SCRAM-SHA-256
   KAFKA_SASL_MECHANISM_BROKER_PROTOCOL: SCRAM-SHA-256
   KAFKA_LISTENER_NAME_BROKER_SASL_ENABLED_MECHANISMS: SCRAM-SHA-256
   KAFKA_LISTENER_NAME_BROKER_SCRAM-SHA-256_SASL_JAAS_CONFIG: >
     org.apache.kafka.common.security.scram.ScramLoginModule required
     username="admin"
-    password="admin-secret";
+    password="admin-secret"
+    user_admin="admin-secret";
+
+  KAFKA_SASL_MECHANISM_INTER_ADMIN_PROTOCOL: PLAIN
+  KAFKA_SASL_MECHANISM_ADMIN_PROTOCOL: PLAIN
+  KAFKA_LISTENER_NAME_ADMIN_SASL_ENABLED_MECHANISMS: PLAIN
+  KAFKA_LISTENER_NAME_ADMIN_PLAIN_SASL_JAAS_CONFIG: >
+    org.apache.kafka.common.security.plain.PlainLoginModule required
+    username="admin"
+    password="admin-secret"
+    user_admin="admin-secret";
 
 
 services:
@@ -68,12 +79,15 @@ services:
   broker1:
     image: apache/kafka:latest
     container_name: broker1
+    ports:
+      - "9092:9092"
     networks:
       - brokers
       - controllers
     environment:
       <<: *brokers-variables
       KAFKA_NODE_ID: 4
+      KAFKA_ADVERTISED_LISTENERS: BROKER://localhost:9092,ADMIN://broker1:9094
     depends_on:
       - controller1
       - controller2
@@ -82,12 +96,15 @@ services:
   broker2:
     image: apache/kafka:latest
     container_name: broker2
+    ports:
+      - "9093:9092"
     networks:
       - brokers
       - controllers
     environment:
       <<: *brokers-variables
       KAFKA_NODE_ID: 5
+      KAFKA_ADVERTISED_LISTENERS: BROKER://localhost:9093
     depends_on:
       - controller1
       - controller2
@@ -96,19 +113,49 @@ services:
   broker3:
     image: apache/kafka:latest
     container_name: broker3
+    ports:
+      - "9094:9092"
     networks:
       - brokers
       - controllers
     environment:
       <<: *brokers-variables
       KAFKA_NODE_ID: 6
+      KAFKA_ADVERTISED_LISTENERS: BROKER://localhost:9094
     depends_on:
       - controller1
       - controller2
       - controller3
     
+  init-cluster:
+    image: apache/kafka:latest
+    container_name: init-cluster
+    networks:
+      - brokers
+    environment:
+      <<: *default-variables
+    command: >
+      bash -c '
+        echo "Waiting for broker1 to be ready...";
+        until nc -z broker1 9094; do
+          echo "Still waiting for broker1...";
+          sleep 5;
+        done;
+        echo "Broker1 is ready. Creating admin SCRAM user...";
+        /opt/kafka/bin/kafka-configs.sh \
+          --bootstrap-server broker1:9094 \
+          --alter \
+          --add-config "SCRAM-SHA-256=[iterations=4096,password=admin-secret]" \
+          --entity-type users \
+          --entity-name admin \
+          --command-config /opt/kafka/config/client.properties;
+        echo "Admin SCRAM user created successfully.";
+        '
+    volumes:
+      - ./client.properties:/opt/kafka/config/client.properties:ro
+    depends_on:
+      - broker1
     
-
 networks:
   brokers:
   controllers:
