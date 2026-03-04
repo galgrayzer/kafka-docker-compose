@@ -86,7 +86,7 @@ services:
     environment:
       <<: *brokers-variables
       KAFKA_NODE_ID: 4
-      KAFKA_ADVERTISED_LISTENERS: BROKER://localhost:9092,ADMIN://broker1:9094
+      KAFKA_ADVERTISED_LISTENERS: BROKER://${ADVERTISED_IP}:9092,ADMIN://broker1:9094
     depends_on:
       - controller1
       - controller2
@@ -103,7 +103,7 @@ services:
     environment:
       <<: *brokers-variables
       KAFKA_NODE_ID: 5
-      KAFKA_ADVERTISED_LISTENERS: BROKER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: BROKER://${ADVERTISED_IP}:9093
     depends_on:
       - controller1
       - controller2
@@ -120,7 +120,7 @@ services:
     environment:
       <<: *brokers-variables
       KAFKA_NODE_ID: 6
-      KAFKA_ADVERTISED_LISTENERS: BROKER://localhost:9094
+      KAFKA_ADVERTISED_LISTENERS: BROKER://${ADVERTISED_IP}:9094
     depends_on:
       - controller1
       - controller2
